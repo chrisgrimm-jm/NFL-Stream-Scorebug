@@ -2,302 +2,375 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NFL Scorebug Control</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Archivo:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Barlow', sans-serif; }
-html, body {
-  background: #0a0d14;
-  color: #c8d0da;
-  font-family: 'Barlow', sans-serif;
-  font-size: 14px;
-  min-height: 100vh;
+/* Same stylesheet in all four scorebug control pages (MLB, NFL, Football Replay, Studio 2). Change one, change all.
+   One screen, no scrolling, from 1180 x 620 up. Solid card = on air. Dashed slot = hidden. */
+:root {
+  color-scheme: dark;
+  --ground: #15181C;
+  --surface: #1E2227;
+  --raised: #282E34;
+  --button: #3C454E;
+  --button-hover: #4B5661;
+  --rule: #3A424A;
+  --edge: #7A8590;
+  --ink: #E6E9EC;
+  --dim: #A9B2BA;
+  --blue: #7DB4CF;
+  --blue-ink: #10181D;
+  --shadow: #2C4350;
+  --red: #A63A36;
+  --green: #58A874;
+  --yellow: #CFA94A;
+  --dots: rgba(125, 180, 207, .09);
+  --display: 'Bowlby One', Impact, sans-serif;
+  --body: Archivo, 'Helvetica Neue', Arial, sans-serif;
+  --code: ui-monospace, Menlo, Consolas, monospace;
 }
-.panel {
-  max-width: 560px;
-  margin: 0 auto;
-  padding: 28px 20px 60px;
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { overflow-x: clip; }
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 600 15px/1.35 var(--body);
+}
+button, input, select { font: inherit; color: inherit; }
+
+.panel { height: 100dvh; min-height: 600px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+
+/* Top bar: name, connection, last push */
+.bar {
+  grid-area: 1 / 1;
+  display: flex; align-items: center; gap: 28px;
+  min-height: 72px; padding: 10px 264px 10px 24px;
+  background: var(--surface) radial-gradient(circle, var(--dots) 1.8px, transparent 2.2px) 0 0 / 9px 9px;
+  border-bottom: 3px solid var(--blue);
 }
 h1 {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: rgba(255,255,255,0.35);
-  margin-bottom: 22px;
+  flex: none; font: 400 28px/1 var(--display); text-transform: uppercase; white-space: nowrap; text-shadow: 3px 3px 0 var(--shadow);
 }
-.section {
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(255,255,255,0.07);
-  border-radius: 8px;
-  padding: 16px;
-  margin-bottom: 12px;
-}
-.section-title {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .13em;
-  text-transform: uppercase;
-  color: rgba(255,255,255,0.28);
-  margin-bottom: 13px;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-.row:last-child { margin-bottom: 0; }
-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: rgba(255,255,255,0.35);
-  text-transform: uppercase;
-  letter-spacing: .07em;
-  min-width: 56px;
-  flex-shrink: 0;
-}
-select, input[type="text"], input[type="number"] {
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.1);
-  border-radius: 4px;
-  color: #e0e6ee;
-  font-size: 13px;
-  font-family: 'Barlow', sans-serif;
-  padding: 7px 10px;
-  flex: 1;
-  outline: none;
-  transition: border-color .15s;
-  cursor: pointer;
-}
-select:focus, input:focus { border-color: rgba(255,255,255,0.25); }
-option { background: #0e1420; }
-
-.bug-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.bug-title {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .13em;
-  text-transform: uppercase;
-  color: rgba(255,255,255,0.28);
-}
-.bug-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sdot { width: 7px; height: 7px; border-radius: 50%; background: #374151; flex-shrink: 0; }
-.sdot.live { background: #22c55e; }
-.sdot.final { background: #ef4444; }
-.sdot.pre { background: #f59e0b; }
-.stext { font-size: 11px; color: rgba(255,255,255,0.28); }
-
-.toggle-btn {
-  font-size: 10px; font-weight: 700; letter-spacing: .07em;
-  text-transform: uppercase; padding: 4px 10px;
-  border-radius: 3px; border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.38);
-  cursor: pointer; transition: all .15s;
-}
-.toggle-btn:hover { background: rgba(255,255,255,0.09); color: #fff; }
-.toggle-btn.hidden-state { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.28); color: rgba(239,68,68,0.65); }
-
-.obs-url-box {
-  background: rgba(0,0,0,0.25);
-  border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 4px;
-  padding: 9px 12px;
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
+.conn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.conn .section-header { display: flex; align-items: center; gap: 12px; }
+.conn .section-title { display: none; }
+.conn:has(.collapsed) .section-title { display: block; }
+.collapsible { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.collapsible.collapsed { display: none; }
+.conn .row { flex: 0 1 270px; }
+.obs-url-box { flex: 1; min-width: 0; display: flex; }
 .obs-url-text {
-  flex: 1;
-  font-size: 11px;
-  font-family: monospace;
-  color: rgba(255,255,255,0.3);
-  word-break: break-all;
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px; line-height: 44px;
+  font-family: var(--code); font-size: 13px; background: var(--ground); color: var(--dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.copy-btn {
-  flex-shrink: 0;
-  font-size: 10px; font-weight: 700; letter-spacing: .07em;
-  text-transform: uppercase; padding: 5px 11px;
-  border-radius: 3px; border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.38);
-  cursor: pointer; transition: all .15s;
-}
-.copy-btn:hover { background: rgba(255,255,255,0.09); color: #fff; }
-.copy-btn.copied { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.28); color: #22c55e; }
-
-.hint {
-  font-size: 11px;
-  color: rgba(255,255,255,0.22);
-  line-height: 1.5;
-  margin-top: 8px;
-  margin-bottom: 2px;
-}
-select option:disabled { color: rgba(255,255,255,0.2); }
-
-.section-header {
-  display: flex; align-items: center; justify-content: space-between;
-}
-.collapse-btn {
-  font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
-  padding: 3px 9px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.1);
-  background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.3);
-  cursor: pointer; transition: all .15s;
-}
-.collapse-btn:hover { background: rgba(255,255,255,0.09); color: #fff; }
-.collapsible { overflow: hidden; transition: max-height .25s ease, opacity .25s ease; max-height: 400px; opacity: 1; }
-.collapsible.collapsed { max-height: 0; opacity: 0; }
+.conn .hint { display: none; flex: 1; min-width: 0; font-size: 14px; }
+.conn:has(#topic-input:placeholder-shown) .hint { display: block; }
+.conn:has(#topic-input:placeholder-shown) .obs-url-box { display: none; }
+.conn-row { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; }
 .push-status {
-  font-size: 11px;
-  color: rgba(255,255,255,0.22);
-  text-align: center;
-  margin-top: 16px;
-  transition: color .2s;
+  grid-area: 1 / 1; justify-self: end; align-self: center; z-index: 1;
+  max-width: 224px; margin-right: 24px;
+  color: var(--dim); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums;
 }
-.push-status.ok { color: rgba(34,197,94,0.55); }
-.push-status.err { color: rgba(239,68,68,0.55); }
+.push-status.err { padding: 8px 12px; background: var(--red); color: var(--ink); }
 
+/* Work area */
+.work { min-height: 0; padding: 20px 24px 24px; display: grid; gap: 20px 24px; grid-template-columns: 440px minmax(0, 1fr); }
+.rail, .stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.section-title, .bug-title, .rec-title { font: 400 18px/1.1 var(--display); text-transform: uppercase; }
+.hint { font-size: 14px; color: var(--dim); }
+label { font-weight: 800; white-space: nowrap; }
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+.strip { background: var(--surface); border: 2px solid var(--rule); padding: 12px 14px; }
+.settings { display: flex; align-items: center; gap: 14px; }
+.settings .section-title { display: none; }
+.settings .row { flex: none; }
+.settings select { flex: none; width: 84px; }
+.settings .hint { min-width: 0; }
+
+.game { background: var(--raised); border: 2px solid var(--edge); box-shadow: 5px 5px 0 var(--shadow); padding: 12px 14px 14px; }
+.game-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.game-status, .status-row { display: flex; align-items: center; gap: 8px; font-weight: 800; white-space: nowrap; }
+.game-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-ctl select { flex: 1 1 180px; }
+.main-game .bug-title, .main-game .section-title { font-size: 21px; }
+.main-game .game-ctl select { flex-basis: 100%; }
+.main-game .game-ctl button { flex: 1; }
+.main-game select { min-height: 52px; font-size: 18px; }
+.game:has([id^="toggle-"].hidden-state) { background: transparent; border: 2px dashed var(--edge); box-shadow: none; }
+
+/* Controls */
+select, input {
+  min-width: 0; min-height: 44px; padding: 0 10px;
+  background: var(--ground); border: 2px solid var(--edge); border-radius: 0; font-weight: 700;
+}
+.row > input, .row > select { flex: 1; }
+input::placeholder { color: var(--dim); opacity: 1; }
+select { cursor: pointer; }
+select option:disabled { color: var(--edge); }
+button {
+  flex: none; min-height: 44px; padding: 0 14px;
+  background: var(--button); border: 2px solid var(--button);
+  font-weight: 800; white-space: nowrap; cursor: pointer;
+}
+button:hover { background: var(--button-hover); }
+button:active { transform: translate(2px, 2px); }
+/* The connection button says what it hides, so nobody mistakes it for a bug */
+#conn-toggle::after { content: ' ID'; }
+button.hidden-state { background: transparent; color: var(--dim); border: 2px dashed var(--edge); }
+button.hidden-state:hover { background: var(--button-hover); color: var(--ink); }
+[id^="toggle-"].hidden-state, #replay-play-btn { background: var(--blue); color: var(--blue-ink); border: 2px solid var(--blue); }
+:is([id^="toggle-"].hidden-state, #replay-play-btn):hover { background: var(--ink); color: var(--blue-ink); }
+:is(button, input, select):focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+.sdot, .conn-dot { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; }
+.sdot.live, .conn-dot.on { background: var(--green); }
+.sdot.pre { background: var(--yellow); }
+.sdot.final { background: var(--edge); }
+.conn-dot { background: var(--red); }
+.conn-dot.on { background: var(--green); }
+
+/* Preview takes whatever room is left, always 16:9 */
+.preview { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.preview-head { display: flex; align-items: baseline; gap: 14px; }
+.fit { flex: 1; min-height: 0; container-type: size; }
 .preview-box {
-  position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
-  border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);
-  background: repeating-conic-gradient(#171b24 0% 25%, #12151c 0% 50%) 50% / 28px 28px;
+  position: relative; overflow: hidden;
+  width: min(100cqw - 7px, (100cqh - 7px) * 16 / 9); aspect-ratio: 16 / 9;
+  border: 2px solid var(--edge); box-shadow: 5px 5px 0 var(--shadow);
+  background: repeating-conic-gradient(var(--surface) 0% 25%, var(--ground) 0% 50%) 50% / 28px 28px;
 }
 .preview-box iframe {
   position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; border: 0;
-  transform-origin: top left; pointer-events: none;
+  color-scheme: normal; transform-origin: top left; pointer-events: none;
 }
-.preview-empty {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  font-size: 11px; color: rgba(255,255,255,0.25); text-align: center; padding: 0 20px;
-}
+.preview-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 24px; text-align: center; font-size: 17px; }
 .preview-drag { position: absolute; inset: 0; cursor: grab; }
 .preview-drag.dragging { cursor: grabbing; }
+
+.position { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px 16px; align-items: center; }
+.position-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 14px; }
+.position-head .section-title { white-space: nowrap; }
+
+/* MLB: three bugs across the top, preview and recommendations underneath */
+.work.board { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.bugs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 24px; }
+.lower { min-height: 0; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px 24px; }
+.board .bug-title { font-size: 26px; }
+.board .game-ctl select { flex-basis: 100%; font-size: 16px; }
+.board .game-ctl button { flex: 1; }
+.recs { grid-column: 1 / -1; }
+.board .bug-title { font-size: 30px; }
+.board .game-ctl select { flex-basis: 100%; min-height: 52px; font-size: 17px; }
+.board .game-ctl button { flex: 1; }
+.recs { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+#rec-list { min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-content: start; }
+.rec-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--surface); border: 2px solid var(--rule); }
+.rec-item:first-child { border-color: var(--blue); }
+.rec-item { overflow: clip; }
+.rec-num { font: 400 20px/1 var(--display); color: var(--blue); }
+.rec-body { flex: 1; min-width: 0; }
+.rec-game { font-weight: 800; font-size: 16px; }
+.rec-desc { font-size: 14px; color: var(--dim); }
+.rec-detail { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* The more games there are, the tighter the list packs, so it never needs scrolling */
+#rec-list:has(> :nth-child(9)) { gap: 6px; }
+#rec-list:has(> :nth-child(9)) .rec-item { padding-block: 3px; }
+#rec-list:has(> :nth-child(9)) .rec-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rec-list:has(> :nth-child(13)) .rec-desc { display: none; }
+
+/* Football Replay */
+.pick { display: grid; gap: 10px; }
+#replay-section[style*="block"] { flex: 1; min-height: 0; display: flex !important; flex-direction: column; gap: 10px; }
+.rail:has(#replay-section[style*="none"])::after {
+  content: 'Load a game and its plays show up here.';
+  flex: 1; display: grid; place-items: center; border: 2px dashed var(--rule); color: var(--dim);
+}
+#replay-section .row { gap: 8px; }
+#replay-section .row > button { padding: 0 10px; }
+.play-list { flex: 1; min-height: 0; overflow-y: auto; background: var(--ground); border: 2px solid var(--rule); }
+.play-item { padding: 8px 12px; border-bottom: 1px solid var(--rule); font-size: 14px; cursor: pointer; }
+.play-item:hover { background: var(--raised); }
+.play-item.active { background: var(--blue); color: var(--blue-ink); }
+.pi-meta { font-weight: 800; }
+
+@media (min-width: 1180px) and (max-height: 740px) {
+  .bar { min-height: 64px; }
+  .work { padding-block: 14px 18px; row-gap: 14px; }
+  .rail, .stage { gap: 13px; }
+  .game { padding-block: 9px 11px; }
+  .game-head { margin-bottom: 8px; }
+  .strip { padding-block: 7px; }
+  .main-game .game-ctl select, .board .game-ctl select { min-height: 44px; }
+  .rec-desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .recs { gap: 8px; }
+  #rec-list:has(> :nth-child(5)) { gap: 2px 8px; }
+  #rec-list:has(> :nth-child(5)) .rec-item { padding-block: 0; border-width: 1px; line-height: 1.2; }
+  #rec-list:has(> :nth-child(5)) .rec-desc { display: none; }
+  .conn .hint { font-size: 13px; line-height: 1.25; }
+}
+@media (min-width: 1180px) and (max-width: 1400px) { .work:not(.board) { grid-template-columns: 410px minmax(0, 1fr); } .bar { gap: 20px; } h1 { font-size: 23px; } }
+/* Narrow windows and phones: one column, live controls first */
+@media (max-width: 1179px) {
+  .panel { height: auto; min-height: 100dvh; grid-template-rows: auto auto 1fr; }
+  .bar { flex-wrap: wrap; gap: 12px 20px; padding: 14px 16px; }
+  .conn { flex: 1 1 100%; flex-wrap: wrap; }
+  .collapsible { flex-wrap: wrap; }
+  .conn .row, .obs-url-box, .conn .hint { flex: 1 1 260px; }
+  .push-status { grid-area: 2 / 1; justify-self: stretch; max-width: none; margin: 0; padding: 8px 16px; }
+  .work, .work.board, .bugs, .lower { grid-template: none; grid-template-columns: minmax(0, 1fr); }
+  .work { padding: 16px; }
+  .fit { flex: none; container-type: inline-size; }
+  .preview-box { width: calc(100cqw - 7px); }
+  .play-list { max-height: 260px; }
+}
+@media (max-width: 560px) {
+  h1 { font-size: 22px; }
+  .preview-head, .position-head { display: block; }
+  .position { grid-template-columns: minmax(0, 1fr); }
+  .position label { width: 64px; }
+  .settings { flex-wrap: wrap; }
+  .game-ctl select { flex-basis: 100%; }
+  .game-ctl button { flex: 1; }
+  #replay-section .row { flex-wrap: wrap; }
+}
 </style>
 </head>
 <body>
 <div class="panel">
-  <h1>🏈 NFL Scorebug Control</h1>
-
-  <!-- Unique ID + OBS URL -->
-  <div class="section">
-    <div class="section-header">
-      <div class="section-title">Connection</div>
-      <button class="collapse-btn" id="conn-toggle" onclick="toggleConnection()">Hide</button>
-    </div>
-    <div class="collapsible" id="conn-body">
-      <div class="row">
-        <label>Unique ID</label>
-        <input type="text" id="topic-input" placeholder="e.g. jomboy-scorebug-x7k2" autocomplete="off" spellcheck="false">
+  <header class="bar">
+    <h1>NFL Scorebug</h1>
+    <div class="conn">
+      <div class="section-header">
+        <div class="section-title">Connection</div>
+        <button class="collapse-btn" id="conn-toggle" onclick="toggleConnection()">Hide</button>
       </div>
-      <p class="hint">Create any ID you want — this is how the control page talks to OBS. Make it unique so it doesn't conflict with anyone else's scorebug.</p>
-      <div class="obs-url-box">
-        <span class="obs-url-text" id="obs-url-text">Enter a Unique ID above to generate your OBS URL</span>
-        <button class="copy-btn" id="copy-btn" onclick="copyUrl()">Copy</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Settings -->
-  <div class="section">
-    <div class="section-title">Settings</div>
-    <div class="row">
-      <label>Spoiler Delay</label>
-      <select id="delay-sel" onchange="saveAndPush()">
-        <option value="1000">1s</option>
-        <option value="5000">5s</option>
-        <option value="10000">10s</option>
-        <option value="15000">15s</option>
-        <option value="20000">20s</option>
-        <option value="25000">25s</option>
-        <option value="30000" selected>30s</option>
-        <option value="35000">35s</option>
-        <option value="40000">40s</option>
-        <option value="45000">45s</option>
-      </select>
-    </div>
-    <p class="hint">Delays score/play updates on stream so the bug doesn't spoil a play before you react to it.</p>
-  </div>
-
-  <!-- Main game: the field bug -->
-  <div class="section">
-    <div class="bug-header">
-      <span class="bug-title">Main Game — Field</span>
-      <div class="bug-meta">
-        <div class="sdot" id="sdot-0"></div>
-        <span class="stext" id="stext-0">—</span>
-        <button class="toggle-btn" id="poss-toggle-0" onclick="togglePoss(0)">Poss</button>
-        <button class="toggle-btn" id="play-toggle-0" onclick="togglePlay()">Last Play</button>
+      <div class="collapsible" id="conn-body">
+        <div class="row">
+          <label for="topic-input">Unique ID</label>
+          <input type="text" id="topic-input" placeholder="e.g. jomboy-scorebug-x7k2" autocomplete="off" spellcheck="false">
+        </div>
+        <p class="hint">Create any ID you want — this is how the control page talks to OBS. Make it unique so it doesn't conflict with anyone else's scorebug.</p>
+        <div class="obs-url-box">
+          <span class="obs-url-text" id="obs-url-text">Enter a Unique ID above to generate your OBS URL</span>
+          <button class="copy-btn" id="copy-btn" onclick="copyUrl()">Copy</button>
+        </div>
       </div>
     </div>
-    <select id="game-sel-0" onchange="saveAndPush()"><option value="">Loading…</option></select>
-  </div>
+  </header>
 
-  <!-- Secondary game A -->
-  <div class="section">
-    <div class="bug-header">
-      <span class="bug-title">Secondary Game A</span>
-      <div class="bug-meta">
-        <div class="sdot" id="sdot-1"></div>
-        <span class="stext" id="stext-1">—</span>
-        <button class="toggle-btn" id="poss-toggle-1" onclick="togglePoss(1)">Poss</button>
-        <button class="toggle-btn" id="toggle-1" onclick="toggleBug(1)">Hide</button>
+  <main class="work">
+    <div class="rail">
+      <div class="strip settings">
+        <div class="section-title">Settings</div>
+        <div class="row">
+          <label for="delay-sel">Spoiler Delay</label>
+          <select id="delay-sel" onchange="saveAndPush()">
+            <option value="1000">1s</option>
+            <option value="5000">5s</option>
+            <option value="10000">10s</option>
+            <option value="15000">15s</option>
+            <option value="20000">20s</option>
+            <option value="25000">25s</option>
+            <option value="30000" selected>30s</option>
+            <option value="35000">35s</option>
+            <option value="40000">40s</option>
+            <option value="45000">45s</option>
+          </select>
+        </div>
+        <p class="hint">Delays score/play updates on stream so the bug doesn't spoil a play before you react to it.</p>
+      </div>
+
+      <div class="game main-game">
+        <div class="game-head">
+          <span class="bug-title">Main Game — Field</span>
+          <div class="game-status">
+            <div class="sdot" id="sdot-0"></div>
+            <span class="stext" id="stext-0">—</span>
+          </div>
+        </div>
+        <div class="game-ctl">
+          <select id="game-sel-0" aria-label="Game for bug 1" onchange="saveAndPush()"><option value="">Loading…</option></select>
+          <button class="toggle-btn" id="poss-toggle-0" onclick="togglePoss(0)">Poss</button>
+          <button class="toggle-btn" id="play-toggle-0" onclick="togglePlay()">Last Play</button>
+        </div>
+      </div>
+
+      <div class="game">
+        <div class="game-head">
+          <span class="bug-title">Secondary Game A</span>
+          <div class="game-status">
+            <div class="sdot" id="sdot-1"></div>
+            <span class="stext" id="stext-1">—</span>
+          </div>
+        </div>
+        <div class="game-ctl">
+          <select id="game-sel-1" aria-label="Game for bug 2" onchange="saveAndPush()"><option value="">Loading…</option></select>
+          <button class="toggle-btn" id="poss-toggle-1" onclick="togglePoss(1)">Poss</button>
+          <button class="toggle-btn" id="toggle-1" onclick="toggleBug(1)">Hide</button>
+        </div>
+      </div>
+
+      <div class="game">
+        <div class="game-head">
+          <span class="bug-title">Secondary Game B</span>
+          <div class="game-status">
+            <div class="sdot" id="sdot-2"></div>
+            <span class="stext" id="stext-2">—</span>
+          </div>
+        </div>
+        <div class="game-ctl">
+          <select id="game-sel-2" aria-label="Game for bug 3" onchange="saveAndPush()"><option value="">Loading…</option></select>
+          <button class="toggle-btn" id="poss-toggle-2" onclick="togglePoss(2)">Poss</button>
+          <button class="toggle-btn" id="toggle-2" onclick="toggleBug(2)">Hide</button>
+        </div>
       </div>
     </div>
-    <select id="game-sel-1" onchange="saveAndPush()"><option value="">Loading…</option></select>
-  </div>
 
-  <!-- Secondary game B -->
-  <div class="section">
-    <div class="bug-header">
-      <span class="bug-title">Secondary Game B</span>
-      <div class="bug-meta">
-        <div class="sdot" id="sdot-2"></div>
-        <span class="stext" id="stext-2">—</span>
-        <button class="toggle-btn" id="poss-toggle-2" onclick="togglePoss(2)">Poss</button>
-        <button class="toggle-btn" id="toggle-2" onclick="toggleBug(2)">Hide</button>
+    <div class="stage">
+      <div class="preview">
+        <div class="preview-head">
+          <div class="section-title">Preview</div>
+          <p class="hint">Drag the preview to move the bug, or use the fields below.</p>
+        </div>
+        <div class="fit">
+          <div class="preview-box" id="preview-box">
+            <iframe id="preview-frame" title="Overlay preview" tabindex="-1" src="about:blank"></iframe>
+            <div class="preview-empty" id="preview-empty">Enter a Unique ID and pick a game to preview</div>
+            <div class="preview-drag" id="preview-drag" title="Drag to reposition"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="strip position">
+        <div class="position-head">
+          <div class="section-title">Position &amp; Size</div>
+          <p class="hint">Scale (%) and pixel offset from the default bottom-center position. Scales from the bottom edge.</p>
+        </div>
+        <div class="row">
+          <label for="scale-sel">Scale</label>
+          <input type="number" id="scale-sel" value="100" min="25" max="300" step="5">
+        </div>
+        <div class="row">
+          <label for="offx-sel">Move X</label>
+          <input type="number" id="offx-sel" value="0" step="5">
+        </div>
+        <div class="row">
+          <label for="offy-sel">Move Y</label>
+          <input type="number" id="offy-sel" value="0" step="5">
+        </div>
+        <button class="copy-btn" id="reset-pos-btn">Reset to default</button>
       </div>
     </div>
-    <select id="game-sel-2" onchange="saveAndPush()"><option value="">Loading…</option></select>
-  </div>
+  </main>
 
-  <div class="section">
-    <div class="section-title">Preview</div>
-    <div class="preview-box" id="preview-box">
-      <iframe id="preview-frame" src="about:blank"></iframe>
-      <div class="preview-empty" id="preview-empty">Enter a Unique ID and pick a game to preview</div>
-      <div class="preview-drag" id="preview-drag" title="Drag to reposition"></div>
-    </div>
-    <p class="hint">Drag the preview to move the bug, or use the fields below.</p>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Position &amp; Size</div>
-    <div class="row">
-      <label>Scale</label>
-      <input type="number" id="scale-sel" value="100" min="25" max="300" step="5">
-    </div>
-    <div class="row">
-      <label>Move X</label>
-      <input type="number" id="offx-sel" value="0" step="5">
-    </div>
-    <div class="row">
-      <label>Move Y</label>
-      <input type="number" id="offy-sel" value="0" step="5">
-    </div>
-    <p class="hint">Scale (%) and pixel offset from the default bottom-center position. Scales from the bottom edge.</p>
-    <button class="copy-btn" id="reset-pos-btn" style="margin-top:10px;">Reset to default</button>
-  </div>
-
-  <div class="push-status" id="push-status">—</div>
+  <div class="push-status" id="push-status" role="status">—</div>
 </div>
 
 <script>
